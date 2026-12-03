@@ -199,3 +199,92 @@ class LoginRequest(BaseModel):
 class LoginResponse(BaseModel):
     access_token: str
     token_type: str
+class InvitationCreate(BaseModel):
+    email: str
+    project_id: int
+
+
+class InvitationResponse(BaseModel):
+    id: int
+    manager_id: int
+    email: str
+    project_id: int
+    token: str
+    status: str
+    expires_at: datetime | None = None
+    created_at: datetime | None = None
+
+    class Config:
+        from_attributes = True
+
+class InvitationAccept(BaseModel):
+    token: str
+    name: str
+    password: str
+
+# ---------------- DOCUMENTS ----------------
+class DocumentResponse(BaseModel):
+    id: int
+    task_id: int
+    project_id: int
+    uploaded_by: int
+    original_filename: str
+    content_type: str
+    status: str
+    review_note: str | None
+    reviewed_by: int | None
+    reviewed_at: datetime | None
+    created_at: datetime | None
+    class Config:
+        from_attributes = True
+
+class DocumentReview(BaseModel):
+    status: str
+    review_note: str | None = None
+
+# ---------------- MESSAGES ----------------
+class MessageCreate(BaseModel):
+    content: str
+
+class MessageResponse(BaseModel):
+    id: int
+    project_id: int
+    sender_id: int
+    content: str
+    created_at: datetime | None
+    class Config:
+        from_attributes = True
+
+# ---------------- MEETINGS ----------------
+class MeetingCreate(BaseModel):
+    title: str
+    meeting_url: str | None = None
+    scheduled_at: datetime
+
+class MeetingUpdate(BaseModel):
+    title: str | None = None
+    meeting_url: str | None = None
+    scheduled_at: datetime | None = None
+    status: str | None = None
+
+class MeetingResponse(BaseModel):
+    id: int
+    project_id: int
+    created_by: int
+    title: str
+    meeting_url: str | None
+    scheduled_at: datetime
+    status: str
+    created_at: datetime | None
+    class Config:
+        from_attributes = True
+
+# ---------------- DASHBOARD ----------------
+class DashboardResponse(BaseModel):
+    total_projects: int
+    total_tasks: int
+    completed_tasks: int
+    in_progress_tasks: int
+    pending_tasks: int
+    overdue_tasks: int
+    overall_progress: float

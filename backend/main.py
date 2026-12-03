@@ -1,6 +1,10 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
+
+import secrets
+from datetime import datetime, timedelta
+from sqlalchemy import func
 
 from database import SessionLocal
 from models import (
@@ -11,7 +15,11 @@ from models import (
     Sprint,
     ProjectMember,
     Comment,
-    Risk
+    Risk,
+    Invitation,
+    Document,
+    Message,
+    Meeting
 )
 
 from schemas import (
@@ -35,7 +43,18 @@ from schemas import (
     RiskCreate,
     RiskResponse,
     LoginRequest,
-    LoginResponse
+    LoginResponse,
+    InvitationCreate,
+    InvitationResponse,
+    InvitationAccept,
+    DocumentResponse,
+    DocumentReview,
+    MessageCreate,
+    MessageResponse,
+    MeetingCreate,
+    MeetingUpdate,
+    MeetingResponse,
+    DashboardResponse
 )
 
 from security import (
@@ -88,6 +107,28 @@ def require_manager(
             detail="Manager access required"
         )
 
+    return current_user
+
+def require_admin(
+    current_user: dict = Depends(get_current_user)
+):
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Admin access required"
+        )
+
+    return current_user
+
+
+def require_employee(
+    current_user: dict = Depends(get_current_user)
+):
+    if current_user.get("role") not in ("employee", "member"):
+        raise HTTPException(
+            status_code=403,
+            detail="Employee access required"
+        )
     return current_user
 
 
@@ -153,8 +194,177 @@ def create_user(
     db.refresh(new_user)
 
     return new_user
+@app.post(
+    "/admin/managers",
+    response_model=UserResponse
+)
+def create_manager(
+    user_data: UserCreate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_admin)
+):
 
+    existing_user = db.query(User).filter(
+        User.email == user_data.email
+    ).first()
 
+    if existing_user:
+        raise HTTPException(
+            status_code=400,
+            detail="Email already registered"
+        )
+
+    hashed_password = hash_password(
+        user_data.password
+    )
+
+    new_manager = User(
+        name=user_data.name,
+        email=user_data.email,
+        password_hash=hashed_password,
+        role="manager"
+    )
+
+    db.add(new_manager)
+    db.commit()
+    db.refresh(new_manager)
+
+    return new_manager
+
+@app.post(
+    "/manager/invitations",
+    response_model=InvitationResponse
+)
+def create_employee_invitation(
+    invitation_data: InvitationCreate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_manager)
+):
+    # Check that the project exists
+    project = db.query(Project).filter(
+        Project.id == invitation_data.project_id
+    ).first()
+
+    if project is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Project not found"
+        )
+
+    # Check whether the employee already exists
+    existing_user = db.query(User).filter(
+        User.email == invitation_data.email
+    ).first()
+
+    if existing_user:
+        raise HTTPException(
+            status_code=400,
+            detail="A user with this email already exists"
+        )
+
+    # Generate a unique invitation token
+    invitation_token = secrets.token_urlsafe(32)
+
+    # Invitation expires after 24 hours
+    expires_at = datetime.utcnow() + timedelta(hours=24)
+
+    new_invitation = Invitation(
+        manager_id=current_user["user_id"],
+        email=invitation_data.email,
+        project_id=invitation_data.project_id,
+        token=invitation_token,
+        status="PENDING",
+        expires_at=expires_at
+    )
+
+    db.add(new_invitation)
+    db.commit()
+    db.refresh(new_invitation)
+
+    return new_invitation
+
+@app.post(
+    "/invitations/accept",
+    response_model=UserResponse
+)
+def accept_employee_invitation(
+    invitation_data: InvitationAccept,
+    db: Session = Depends(get_db)
+):
+    # Find the invitation
+    invitation = db.query(Invitation).filter(
+        Invitation.token == invitation_data.token
+    ).first()
+
+    if invitation is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Invalid invitation"
+        )
+
+    # Check invitation status
+    if invitation.status != "PENDING":
+        raise HTTPException(
+            status_code=400,
+            detail="Invitation has already been used"
+        )
+
+    # Check expiration
+    if (
+        invitation.expires_at is not None
+        and invitation.expires_at < datetime.utcnow()
+    ):
+        invitation.status = "EXPIRED"
+        db.commit()
+
+        raise HTTPException(
+            status_code=400,
+            detail="Invitation has expired"
+        )
+
+    # Check whether email already exists
+    existing_user = db.query(User).filter(
+        User.email == invitation.email
+    ).first()
+
+    if existing_user:
+        raise HTTPException(
+            status_code=400,
+            detail="A user with this email already exists"
+        )
+
+    # Hash employee password
+    hashed_password = hash_password(
+        invitation_data.password
+    )
+
+    # Create employee account
+    new_employee = User(
+        name=invitation_data.name,
+        email=invitation.email,
+        password_hash=hashed_password,
+        role="employee"
+    )
+
+    db.add(new_employee)
+    db.commit()
+    db.refresh(new_employee)
+
+    # Add employee to the project
+    new_project_member = ProjectMember(
+        project_id=invitation.project_id,
+        user_id=new_employee.id,
+        role="employee"
+    )
+
+    db.add(new_project_member)
+
+    # Mark invitation as accepted
+    invitation.status = "ACCEPTED"
+
+    db.commit()
+
+    return new_employee
 # ============================================================
 # LOGIN
 # ============================================================
@@ -220,6 +430,10 @@ def login(
 # PROJECTS
 # ============================================================
 
+# ============================================================
+# PROJECTS
+# ============================================================
+
 @app.post(
     "/projects",
     response_model=ProjectResponse
@@ -230,13 +444,15 @@ def create_project(
     current_user: dict = Depends(require_manager)
 ):
 
+    # Always use the authenticated manager as the project owner.
+    # Do not trust created_by sent by the frontend.
     new_project = Project(
         name=project_data.name,
         description=project_data.description,
         status=project_data.status,
         start_date=project_data.start_date,
         end_date=project_data.end_date,
-        created_by=project_data.created_by
+        created_by=current_user["user_id"]
     )
 
     db.add(new_project)
@@ -255,9 +471,35 @@ def get_projects(
     current_user: dict = Depends(get_current_user)
 ):
 
-    projects = db.query(Project).all()
+    role = current_user.get("role")
+    user_id = current_user.get("user_id")
 
-    return projects
+    # Admin can see all projects
+    if role == "admin":
+        return db.query(Project).all()
+
+    # Manager can see only projects created by that manager
+    if role == "manager":
+        return db.query(Project).filter(
+            Project.created_by == user_id
+        ).all()
+
+    # Employee can see only projects where they are a member
+    if role in ("employee", "member"):
+        return (
+            db.query(Project)
+            .join(
+                ProjectMember,
+                ProjectMember.project_id == Project.id
+            )
+            .filter(ProjectMember.user_id == user_id)
+            .all()
+        )
+
+    raise HTTPException(
+        status_code=403,
+        detail="You do not have access to projects"
+    )
 
 
 @app.get(
@@ -266,20 +508,15 @@ def get_projects(
 )
 def get_project(
     project_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
 ):
 
-    project = db.query(Project).filter(
-        Project.id == project_id
-    ).first()
-
-    if project is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Project not found"
-        )
-
-    return project
+    return _can_access_project(
+        db,
+        project_id,
+        current_user
+    )
 
 
 @app.put(
@@ -293,15 +530,11 @@ def update_project(
     current_user: dict = Depends(require_manager)
 ):
 
-    project = db.query(Project).filter(
-        Project.id == project_id
-    ).first()
-
-    if project is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Project not found"
-        )
+    project = _can_access_project(
+        db,
+        project_id,
+        current_user
+    )
 
     if project_data.name is not None:
         project.name = project_data.name
@@ -333,15 +566,11 @@ def delete_project(
     current_user: dict = Depends(require_manager)
 ):
 
-    project = db.query(Project).filter(
-        Project.id == project_id
-    ).first()
-
-    if project is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Project not found"
-        )
+    project = _can_access_project(
+        db,
+        project_id,
+        current_user
+    )
 
     # Get all tasks belonging to this project
     tasks = db.query(Task).filter(
@@ -387,6 +616,11 @@ def delete_project(
     return {
         "message": "Project and related data deleted successfully"
     }
+
+
+# ============================================================
+# REQUIREMENTS
+# ============================================================
 
 # ============================================================
 # REQUIREMENTS
@@ -583,7 +817,7 @@ def get_my_tasks(
 ):
     user_id = current_user.get("user_id")
 
-    if current_user.get("role") != "member":
+    if current_user.get("role") not in ("employee", "member"):
         raise HTTPException(
             status_code=403,
             detail="Employee access required"
@@ -655,7 +889,7 @@ def update_my_task(
     current_user: dict = Depends(get_current_user)
 ):
     # Only employees can use this endpoint
-    if current_user.get("role") != "member":
+    if current_user.get("role") not in ("employee", "member"):
         raise HTTPException(
             status_code=403,
             detail="Employee access required"
@@ -990,7 +1224,7 @@ def create_comment(
         )
 
     # Employees can comment only on tasks assigned to them
-    if current_user.get("role") == "member":
+    if current_user.get("role") in ("employee", "member"):
         if task.assigned_to != user_id:
             raise HTTPException(
                 status_code=403,
@@ -1186,3 +1420,319 @@ def delete_risk(
     return {
         "message": "Risk deleted successfully"
     }
+
+# ============================================================
+# INVITATIONS - MANAGER WORKFLOW
+# ============================================================
+
+@app.get("/manager/invitations", response_model=list[InvitationResponse])
+def get_manager_invitations(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_manager)
+):
+    return db.query(Invitation).filter(
+        Invitation.manager_id == current_user["user_id"]
+    ).order_by(Invitation.id.desc()).all()
+
+
+@app.delete("/manager/invitations/{invitation_id}")
+def cancel_manager_invitation(
+    invitation_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_manager)
+):
+    invitation = db.query(Invitation).filter(
+        Invitation.id == invitation_id,
+        Invitation.manager_id == current_user["user_id"]
+    ).first()
+    if invitation is None:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+    if invitation.status != "PENDING":
+        raise HTTPException(status_code=400, detail="Only pending invitations can be cancelled")
+    invitation.status = "CANCELLED"
+    db.commit()
+    return {"message": "Invitation cancelled successfully"}
+
+
+# ============================================================
+# EMPLOYEE DASHBOARD
+# ============================================================
+
+@app.get("/employee/dashboard", response_model=DashboardResponse)
+def employee_dashboard(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_employee)
+):
+    user_id = current_user["user_id"]
+    task_list = db.query(Task).filter(Task.assigned_to == user_id).all()
+    total = len(task_list)
+    completed = sum(1 for t in task_list if t.status == "DONE")
+    in_progress = sum(1 for t in task_list if t.status == "IN_PROGRESS")
+    overdue = sum(1 for t in task_list if t.due_date and t.due_date < datetime.utcnow().date() and t.status != "DONE")
+    progress = round((completed / total) * 100, 2) if total else 0
+    return {
+        "total_projects": db.query(ProjectMember).filter(ProjectMember.user_id == user_id).count(),
+        "total_tasks": total,
+        "completed_tasks": completed,
+        "in_progress_tasks": in_progress,
+        "pending_tasks": total - completed - in_progress,
+        "overdue_tasks": overdue,
+        "overall_progress": progress,
+    }
+
+
+# ============================================================
+# TASK DOCUMENTATION / PDF UPLOAD
+# ============================================================
+
+MAX_DOCUMENT_SIZE = 10 * 1024 * 1024
+
+
+def _can_access_task(db: Session, task_id: int, current_user: dict):
+    task = db.query(Task).filter(Task.id == task_id).first()
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    role = current_user.get("role")
+    if role == "manager":
+        return task
+    if role in ("employee", "member") and task.assigned_to == current_user.get("user_id"):
+        return task
+    raise HTTPException(status_code=403, detail="You do not have access to this task")
+
+
+@app.post("/tasks/{task_id}/documents", response_model=DocumentResponse)
+async def upload_task_document(
+    task_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    task = _can_access_task(db, task_id, current_user)
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="A file is required")
+    content_type = (file.content_type or "").lower()
+    if content_type != "application/pdf" and not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF documents are allowed")
+    data = await file.read(MAX_DOCUMENT_SIZE + 1)
+    if len(data) > MAX_DOCUMENT_SIZE:
+        raise HTTPException(status_code=400, detail="PDF must be 10 MB or smaller")
+    document = Document(
+        task_id=task.id,
+        project_id=task.project_id,
+        uploaded_by=current_user["user_id"],
+        original_filename=file.filename,
+        content_type="application/pdf",
+        file_data=data,
+        status="PENDING",
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return document
+
+
+@app.get("/tasks/{task_id}/documents", response_model=list[DocumentResponse])
+def get_task_documents(
+    task_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    _can_access_task(db, task_id, current_user)
+    return db.query(Document).filter(Document.task_id == task_id).order_by(Document.id.desc()).all()
+
+
+@app.get("/documents/{document_id}/download")
+def download_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    document = db.query(Document).filter(Document.id == document_id).first()
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    _can_access_task(db, document.task_id, current_user)
+    from fastapi.responses import Response
+    return Response(
+        content=document.file_data,
+        media_type=document.content_type,
+        headers={"Content-Disposition": f'attachment; filename="{document.original_filename}"'}
+    )
+
+
+@app.put("/documents/{document_id}/review", response_model=DocumentResponse)
+def review_document(
+    document_id: int,
+    review: DocumentReview,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_manager)
+):
+    document = db.query(Document).filter(Document.id == document_id).first()
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    document.status = review.status
+    document.review_note = review.review_note
+    document.reviewed_by = current_user["user_id"]
+    document.reviewed_at = datetime.utcnow()
+    db.commit()
+    db.refresh(document)
+    return document
+
+
+# ============================================================
+# MANAGER DASHBOARD / ANALYTICS
+# ============================================================
+
+@app.get("/manager/dashboard", response_model=DashboardResponse)
+def manager_dashboard(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_manager)
+):
+    manager_id = current_user["user_id"]
+    project_list = db.query(Project).filter(Project.created_by == manager_id).all()
+    project_ids = [p.id for p in project_list]
+    task_list = db.query(Task).filter(Task.project_id.in_(project_ids)).all() if project_ids else []
+    total = len(task_list)
+    completed = sum(1 for t in task_list if t.status == "DONE")
+    in_progress = sum(1 for t in task_list if t.status == "IN_PROGRESS")
+    overdue = sum(1 for t in task_list if t.due_date and t.due_date < datetime.utcnow().date() and t.status != "DONE")
+    progress = round((completed / total) * 100, 2) if total else 0
+    employee_count = db.query(ProjectMember).filter(ProjectMember.project_id.in_(project_ids), ProjectMember.role == "employee").count() if project_ids else 0
+    return {
+        "total_projects": len(project_list),
+        "total_tasks": total,
+        "completed_tasks": completed,
+        "in_progress_tasks": in_progress,
+        "pending_tasks": total - completed - in_progress,
+        "overdue_tasks": overdue,
+        "overall_progress": progress,
+    }
+
+
+# ============================================================
+# MANAGER / EMPLOYEE MESSAGES
+# ============================================================
+
+
+def _can_access_project(db: Session, project_id: int, current_user: dict):
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    if current_user.get("role") == "admin":
+        return project
+    if current_user.get("role") == "manager" and project.created_by == current_user.get("user_id"):
+        return project
+    member = db.query(ProjectMember).filter(
+        ProjectMember.project_id == project_id,
+        ProjectMember.user_id == current_user.get("user_id")
+    ).first()
+    if member:
+        return project
+    raise HTTPException(status_code=403, detail="You do not have access to this project")
+
+
+@app.post("/projects/{project_id}/messages", response_model=MessageResponse)
+def create_message(
+    project_id: int,
+    message_data: MessageCreate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    _can_access_project(db, project_id, current_user)
+    if not message_data.content.strip():
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+    new_message = Message(
+        project_id=project_id,
+        sender_id=current_user["user_id"],
+        content=message_data.content.strip(),
+    )
+    db.add(new_message)
+    db.commit()
+    db.refresh(new_message)
+    return new_message
+
+
+@app.get("/projects/{project_id}/messages", response_model=list[MessageResponse])
+def get_messages(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    _can_access_project(db, project_id, current_user)
+    return db.query(Message).filter(Message.project_id == project_id).order_by(Message.created_at.asc(), Message.id.asc()).all()
+
+
+# ============================================================
+# MEETINGS / CALL LINKS
+# ============================================================
+
+@app.post("/projects/{project_id}/meetings", response_model=MeetingResponse)
+def create_meeting(
+    project_id: int,
+    meeting_data: MeetingCreate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_manager)
+):
+    project = _can_access_project(db, project_id, current_user)
+    meeting = Meeting(
+        project_id=project.id,
+        created_by=current_user["user_id"],
+        title=meeting_data.title,
+        meeting_url=meeting_data.meeting_url,
+        scheduled_at=meeting_data.scheduled_at,
+        status="SCHEDULED",
+    )
+    db.add(meeting)
+    db.commit()
+    db.refresh(meeting)
+    return meeting
+
+
+@app.get("/projects/{project_id}/meetings", response_model=list[MeetingResponse])
+def get_meetings(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    _can_access_project(db, project_id, current_user)
+    return db.query(Meeting).filter(Meeting.project_id == project_id).order_by(Meeting.scheduled_at.asc()).all()
+
+
+@app.put("/projects/{project_id}/meetings/{meeting_id}", response_model=MeetingResponse)
+def update_meeting(
+    project_id: int,
+    meeting_id: int,
+    meeting_data: MeetingUpdate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_manager)
+):
+    _can_access_project(db, project_id, current_user)
+    meeting = db.query(Meeting).filter(Meeting.id == meeting_id, Meeting.project_id == project_id).first()
+    if meeting is None:
+        raise HTTPException(status_code=404, detail="Meeting not found")
+    for key, value in meeting_data.model_dump(exclude_unset=True).items():
+        setattr(meeting, key, value)
+    db.commit()
+    db.refresh(meeting)
+    return meeting
+
+
+# ============================================================
+# AI-ASSISTED PROJECT RISK ANALYSIS
+# ============================================================
+
+@app.post("/projects/{project_id}/ai-risk-analysis")
+def ai_risk_analysis(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_manager)
+):
+    from ai_service import analyze_project_risks
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    requirements = db.query(Requirement).filter(Requirement.project_id == project_id).all()
+    tasks = db.query(Task).filter(Task.project_id == project_id).all()
+    context = f"Project: {project.name}\nDescription: {project.description or ''}\n"
+    context += "Requirements:\n" + "\n".join(r.requirement_text for r in requirements)
+    context += "\nTasks:\n" + "\n".join(f"{t.title} | {t.priority} | {t.status} | due {t.due_date}" for t in tasks)
+    return {"project_id": project_id, "analysis": analyze_project_risks(context)}

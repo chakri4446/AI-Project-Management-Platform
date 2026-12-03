@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const API_URL =import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 function App() {
   // ---------------- AUTH ----------------
@@ -15,6 +15,8 @@ function App() {
   const [myTasks, setMyTasks] = useState([]);
   const [loadingMyTasks, setLoadingMyTasks] = useState(false);
   const [commentText, setCommentText] = useState({});
+  const [employeeMessages, setEmployeeMessages] = useState({});
+  const [employeeMeetings, setEmployeeMeetings] = useState({});
 
   // ---------------- PROJECTS ----------------
 
@@ -24,6 +26,7 @@ function App() {
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
   const [creatingProject, setCreatingProject] = useState(false);
+  
 
   // ---------------- DASHBOARD STATS ----------------
 
@@ -104,6 +107,33 @@ function App() {
 
   const [addingRisk, setAddingRisk] = useState(false);
 
+  // ---------------- ADMIN ----------------
+
+  const [adminManagerName, setAdminManagerName] = useState("");
+  const [adminManagerEmail, setAdminManagerEmail] = useState("");
+  const [adminManagerPassword, setAdminManagerPassword] = useState("");
+  const [creatingManager, setCreatingManager] = useState(false);
+
+  // ---------------- BULK FEATURES ----------------
+
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [creatingInvitation, setCreatingInvitation] = useState(false);
+  const [invitations, setInvitations] = useState([]);
+  const [documentFiles, setDocumentFiles] = useState({});
+  const [documents, setDocuments] = useState({});
+  const [messages, setMessages] = useState([]);
+  const [messageDraft, setMessageDraft] = useState("");
+  const [meetings, setMeetings] = useState([]);
+  const [meetingTitle, setMeetingTitle] = useState("");
+  const [meetingUrl, setMeetingUrl] = useState("");
+  const [meetingDate, setMeetingDate] = useState("");
+  const [aiRiskAnalysis, setAiRiskAnalysis] = useState("");
+  const [loadingAiRisk, setLoadingAiRisk] = useState(false);
+  const [acceptToken, setAcceptToken] = useState("");
+  const [acceptName, setAcceptName] = useState("");
+  const [acceptPassword, setAcceptPassword] = useState("");
+  const [acceptingInvitation, setAcceptingInvitation] = useState(false);
+
   // ---------------- GENERAL ----------------
 
   const [message, setMessage] = useState("");
@@ -117,15 +147,15 @@ useEffect(() => {
   if (token) {
     setLoggedIn(true);
 
-    const savedRole =
-      localStorage.getItem("user_role");
-
+    const savedRole = localStorage.getItem("user_role");
     setUserRole(savedRole);
 
-    if (savedRole === "member") {
+    if (savedRole === "employee") {
       fetchMyTasks();
-    } else {
+    } else if (savedRole === "manager") {
       fetchProjects(token);
+      fetchUsers(token);
+    } else if (savedRole === "admin") {
       fetchUsers(token);
     }
   }
@@ -149,7 +179,7 @@ async function handleLogin(event) {
       body: JSON.stringify({
         email: email,
         password: password,
-        role: loginType === "manager" ? "manager" : "member",
+        role: loginType,
       }),
     });
 
@@ -184,9 +214,6 @@ async function handleLogin(event) {
     );
 
     setUserRole(payload.role);
-    if (payload.role === "member") {
-      fetchMyTasks();
-    }
 
     localStorage.setItem(
       "user_role",
@@ -196,8 +223,15 @@ async function handleLogin(event) {
     setLoggedIn(true);
     setMessage("");
 
-    fetchProjects(data.access_token);
-    fetchUsers(data.access_token);
+    // Load only the data allowed for the logged-in role.
+    if (payload.role === "employee") {
+      fetchMyTasks();
+    } else if (payload.role === "manager") {
+      fetchProjects(data.access_token);
+      fetchUsers(data.access_token);
+    } else if (payload.role === "admin") {
+      fetchUsers(data.access_token);
+    }
 
   } catch (error) {
     console.error(error);
@@ -423,6 +457,62 @@ const deleteProject = async (projectId) => {
       setUsers(data);
     } catch (error) {
       console.log("Could not load users");
+    }
+  }
+
+  // ============================================================
+  // ADMIN - MANAGER ACCOUNTS
+  // ============================================================
+
+  async function createManagerAccount(event) {
+    event.preventDefault();
+
+    if (!adminManagerName.trim() || !adminManagerEmail.trim() || !adminManagerPassword.trim()) {
+      setMessage("Manager name, email and password are required.");
+      return;
+    }
+
+    const token = localStorage.getItem("access_token");
+
+    setCreatingManager(true);
+    setMessage("Creating manager account...");
+
+    try {
+      const response = await fetch(`${API_URL}/admin/managers`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: adminManagerName.trim(),
+          email: adminManagerEmail.trim(),
+          password: adminManagerPassword,
+        }),
+      });
+
+      if (response.status === 401) {
+        handleLogout();
+        return;
+      }
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setMessage(data.detail || "Could not create manager account");
+        return;
+      }
+
+      setUsers((previous) => [...previous, data]);
+      setAdminManagerName("");
+      setAdminManagerEmail("");
+      setAdminManagerPassword("");
+      setMessage("Manager account created successfully.");
+    } catch (error) {
+      console.error(error);
+      setMessage("Cannot connect to backend");
+    } finally {
+      setCreatingManager(false);
     }
   }
 
@@ -908,9 +998,7 @@ const deleteProject = async (projectId) => {
     } finally {
       setAddingMember(false);
     }
-  }
-
-  async function removeMember(userId) {
+  }async function removeMember(userId) {
     const token = localStorage.getItem("access_token");
 
     try {
@@ -1242,6 +1330,36 @@ const deleteProject = async (projectId) => {
     }
   }
 
+
+  async function acceptInvitation(event) {
+    event.preventDefault();
+    setAcceptingInvitation(true);
+    try {
+      const response = await fetch(`${API_URL}/invitations/accept`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: acceptToken.trim(), name: acceptName.trim(), password: acceptPassword }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setMessage(data.detail || "Could not accept invitation");
+        return;
+      }
+      setEmail(data.email);
+      setLoginType("employee");
+      setPassword(acceptPassword);
+      setAcceptToken("");
+      setAcceptName("");
+      setAcceptPassword("");
+      setMessage("Account created. You can now login as Employee.");
+    } catch (error) {
+      console.error(error);
+      setMessage("Cannot connect to backend");
+    } finally {
+      setAcceptingInvitation(false);
+    }
+  }
+
   // ============================================================
   // OPEN PROJECT
   // ============================================================
@@ -1275,6 +1393,7 @@ const deleteProject = async (projectId) => {
     }
 
     setMyTasks(data);
+    data.forEach((task) => fetchDocuments(task.id));
 
   } catch (error) {
     console.error(error);
@@ -1283,6 +1402,62 @@ const deleteProject = async (projectId) => {
     setLoadingMyTasks(false);
   }
 }
+async function fetchEmployeeMessages(projectId) {
+  const token = localStorage.getItem("access_token");
+
+  try {
+    const response = await fetch(
+      `${API_URL}/projects/${projectId}/messages`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      return;
+    }
+
+    const data = await response.json();
+
+    setEmployeeMessages((previous) => ({
+      ...previous,
+      [projectId]: data,
+    }));
+  } catch (error) {
+    console.error("Could not load employee messages", error);
+  }
+}
+async function fetchEmployeeMeetings(projectId) {
+  const token = localStorage.getItem("access_token");
+
+  try {
+    const response = await fetch(
+      `${API_URL}/projects/${projectId}/meetings`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      console.error("Could not load employee meetings");
+      return;
+    }
+
+    const data = await response.json();
+
+    setEmployeeMeetings((previous) => ({
+      ...previous,
+      [projectId]: data,
+    }));
+  } catch (error) {
+    console.error("Could not load employee meetings:", error);
+  }
+}
+
 async function updateMyTaskStatus(taskId, newStatus) {
   const token = localStorage.getItem("access_token");
 
@@ -1370,6 +1545,267 @@ async function addEmployeeComment(taskId) {
   }
 }
 
+  // ============================================================
+  // INVITATIONS
+  // ============================================================
+
+  async function fetchInvitations() {
+    const token = localStorage.getItem("access_token");
+    try {
+      const response = await fetch(`${API_URL}/manager/invitations`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      setInvitations(await response.json());
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  async function inviteEmployee(event) {
+    event.preventDefault();
+    if (!selectedProject || !inviteEmail.trim()) return;
+    const token = localStorage.getItem("access_token");
+    setCreatingInvitation(true);
+    try {
+      const response = await fetch(`${API_URL}/manager/invitations`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ email: inviteEmail.trim(), project_id: selectedProject.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setMessage(data.detail || "Could not create invitation");
+        return;
+      }
+      setInviteEmail("");
+      setMessage("Invitation created. Share the invitation token with the employee.");
+      await fetchInvitations();
+    } catch (error) {
+      console.error(error);
+      setMessage("Cannot connect to backend");
+    } finally {
+      setCreatingInvitation(false);
+    }
+  }
+
+  // ============================================================
+  // DOCUMENTS
+  // ============================================================
+
+  async function fetchDocuments(taskId) {
+    const token = localStorage.getItem("access_token");
+    try {
+      const response = await fetch(`${API_URL}/tasks/${taskId}/documents`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      setDocuments((previous) => ({ ...previous, [taskId]: data }));
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  async function uploadTaskDocument(taskId) {
+    const file = documentFiles[taskId];
+    if (!file) {
+      setMessage("Select a PDF first.");
+      return;
+    }
+    const token = localStorage.getItem("access_token");
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const response = await fetch(`${API_URL}/tasks/${taskId}/documents`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setMessage(data.detail || "Could not upload PDF");
+        return;
+      }
+      setDocumentFiles((previous) => ({ ...previous, [taskId]: null }));
+      await fetchDocuments(taskId);
+      setMessage("PDF uploaded successfully.");
+    } catch (error) {
+      console.error(error);
+      setMessage("Cannot connect to backend");
+    }
+  }
+
+  async function reviewDocument(documentId, status) {
+    const token = localStorage.getItem("access_token");
+    try {
+      const response = await fetch(`${API_URL}/documents/${documentId}/review`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status, review_note: status === "APPROVED" ? "Approved by manager" : "Please revise and resubmit." }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setMessage(data.detail || "Could not review document");
+        return;
+      }
+      setDocuments((previous) => {
+        const next = { ...previous };
+        for (const taskId of Object.keys(next)) {
+          next[taskId] = next[taskId].map((doc) => doc.id === data.id ? data : doc);
+        }
+        return next;
+      });
+      setMessage(`Document ${status.toLowerCase()}.`);
+    } catch (error) {
+      console.error(error);
+      setMessage("Cannot connect to backend");
+    }
+  }
+
+  function downloadDocument(documentId) {
+    const token = localStorage.getItem("access_token");
+    fetch(`${API_URL}/documents/${documentId}/download`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((response) => response.blob().then((blob) => ({ response, blob })))
+      .then(({ response, blob }) => {
+        if (!response.ok) throw new Error("Download failed");
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "task-document.pdf";
+        link.click();
+        window.URL.revokeObjectURL(url);
+      })
+      .catch((error) => {
+        console.error(error);
+        setMessage("Could not download document");
+      });
+  }
+
+  // ============================================================
+  // MESSAGES
+  // ============================================================
+
+  async function fetchMessages(projectId) {
+    const token = localStorage.getItem("access_token");
+    try {
+      const response = await fetch(`${API_URL}/projects/${projectId}/messages`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      setMessages(await response.json());
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  async function sendProjectMessage(event) {
+    event.preventDefault();
+    if (!selectedProject || !messageDraft.trim()) return;
+    const token = localStorage.getItem("access_token");
+    try {
+      const response = await fetch(`${API_URL}/projects/${selectedProject.id}/messages`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ content: messageDraft.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setMessage(data.detail || "Could not send message");
+        return;
+      }
+      setMessages((previous) => [...previous, data]);
+      setMessageDraft("");
+    } catch (error) {
+      console.error(error);
+      setMessage("Cannot connect to backend");
+    }
+  }
+
+  // ============================================================
+  // MEETINGS
+  // ============================================================
+
+  async function fetchMeetings(projectId) {
+    const token = localStorage.getItem("access_token");
+    try {
+      const response = await fetch(`${API_URL}/projects/${projectId}/meetings`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      setMeetings(await response.json());
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  async function createMeeting(event) {
+    event.preventDefault();
+    if (!selectedProject || !meetingTitle.trim() || !meetingDate) return;
+    const token = localStorage.getItem("access_token");
+    try {
+      const response = await fetch(`${API_URL}/projects/${selectedProject.id}/meetings`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: meetingTitle.trim(),
+          meeting_url: meetingUrl.trim() || null,
+          scheduled_at: new Date(meetingDate).toISOString(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setMessage(data.detail || "Could not create meeting");
+        return;
+      }
+      setMeetings((previous) => [...previous, data]);
+      setMeetingTitle("");
+      setMeetingUrl("");
+      setMeetingDate("");
+      setMessage("Meeting scheduled successfully.");
+    } catch (error) {
+      console.error(error);
+      setMessage("Cannot connect to backend");
+    }
+  }
+
+  async function runAiRiskAnalysis() {
+    if (!selectedProject) return;
+    const token = localStorage.getItem("access_token");
+    setLoadingAiRisk(true);
+    try {
+      const response = await fetch(`${API_URL}/projects/${selectedProject.id}/ai-risk-analysis`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setMessage(data.detail || "Could not run AI risk analysis");
+        return;
+      }
+      setAiRiskAnalysis(data.analysis);
+    } catch (error) {
+      console.error(error);
+      setMessage("Cannot connect to backend");
+    } finally {
+      setLoadingAiRisk(false);
+    }
+  }
+
   function openProject(project) {
     setSelectedProject(project);
 
@@ -1389,6 +1825,9 @@ async function addEmployeeComment(taskId) {
     fetchSprints(project.id);
     fetchMembers(project.id);
     fetchRisks(project.id);
+    fetchMessages(project.id);
+    fetchMeetings(project.id);
+    fetchInvitations();
   }
 
   // ============================================================
@@ -1402,9 +1841,44 @@ async function addEmployeeComment(taskId) {
 
     tasks.forEach((task) => {
       fetchComments(task.id);
+      fetchDocuments(task.id);
     });
   }, [tasks, selectedProject]);
+  useEffect(() => {
+  if (userRole !== "employee" || myTasks.length === 0) {
+    return;
+  }
 
+  const projectIds = [
+    ...new Set(
+      myTasks
+        .map((task) => task.project_id)
+        .filter(Boolean)
+    ),
+  ];
+
+  projectIds.forEach((projectId) => {
+    fetchEmployeeMessages(projectId);
+  });
+}, [userRole, myTasks]);
+
+useEffect(() => {
+  if (userRole !== "employee" || myTasks.length === 0) {
+    return;
+  }
+
+  const projectIds = [
+    ...new Set(
+      myTasks
+        .map((task) => task.project_id)
+        .filter(Boolean)
+    ),
+  ];
+
+  projectIds.forEach((projectId) => {
+    fetchEmployeeMeetings(projectId);
+  });
+}, [userRole, myTasks]);
   // ============================================================
   // BACK
   // ============================================================
@@ -1430,8 +1904,11 @@ async function addEmployeeComment(taskId) {
 
   function handleLogout() {
     localStorage.removeItem("access_token");
+    localStorage.removeItem("user_role");
 
     setLoggedIn(false);
+    setLoginType(null);
+    setUserRole(null);
 
     setProjects([]);
     setSelectedProject(null);
@@ -1451,6 +1928,10 @@ async function addEmployeeComment(taskId) {
     setComments({});
 
     setNewRequirement("");
+
+    setAdminManagerName("");
+    setAdminManagerEmail("");
+    setAdminManagerPassword("");
 
     setEmail("");
     setPassword("");
@@ -1483,6 +1964,26 @@ if (!loggedIn) {
 
             <div className="login-options">
 
+              {/* ADMIN */}
+              <button
+                className="role-login-button admin-login"
+                onClick={() => {
+                  setLoginType("admin");
+                  setMessage("");
+                }}
+              >
+                <span className="role-icon">🛡️</span>
+
+                <span>
+                  <strong>Admin</strong>
+                  <small>
+                    Manage managers and organization
+                  </small>
+                </span>
+              </button>
+
+
+              {/* MANAGER */}
               <button
                 className="role-login-button manager-login"
                 onClick={() => {
@@ -1500,6 +2001,8 @@ if (!loggedIn) {
                 </span>
               </button>
 
+
+              {/* EMPLOYEE */}
               <button
                 className="role-login-button employee-login"
                 onClick={() => {
@@ -1518,9 +2021,19 @@ if (!loggedIn) {
               </button>
 
             </div>
+
+            <section className="projects-section" style={{ marginTop: "25px" }}>
+              <h3>✉️ Accept Employee Invitation</h3>
+              <form onSubmit={acceptInvitation}>
+                <input placeholder="Invitation token" value={acceptToken} onChange={(event) => setAcceptToken(event.target.value)} required /><input placeholder="Your name" value={acceptName} onChange={(event) => setAcceptName(event.target.value)} required />
+                <input type="password" placeholder="Create password" value={acceptPassword} onChange={(event) => setAcceptPassword(event.target.value)} required />
+                <button type="submit" disabled={acceptingInvitation}>{acceptingInvitation ? "Creating..." : "Accept Invitation"}</button>
+              </form>
+            </section>
           </>
         ) : (
           <>
+            {/* BACK BUTTON */}
             <button
               className="back-login-button"
               onClick={() => {
@@ -1533,18 +2046,28 @@ if (!loggedIn) {
               ← Back
             </button>
 
+
+            {/* LOGIN TITLE */}
             <h1>
-              {loginType === "manager"
+              {loginType === "admin"
+                ? "🛡️ Admin Login"
+                : loginType === "manager"
                 ? "👨‍💼 Manager Login"
                 : "👨‍💻 Employee Login"}
             </h1>
 
+
+            {/* LOGIN DESCRIPTION */}
             <p className="subtitle">
-              {loginType === "manager"
+              {loginType === "admin"
+                ? "Manage managers and organization"
+                : loginType === "manager"
                 ? "Manage your projects and team"
                 : "View and update your assigned work"}
             </p>
 
+
+            {/* LOGIN FORM */}
             <form onSubmit={handleLogin}>
 
               <label>Email</label>
@@ -1559,6 +2082,7 @@ if (!loggedIn) {
                 required
               />
 
+
               <label>Password</label>
 
               <input
@@ -1571,17 +2095,21 @@ if (!loggedIn) {
                 required
               />
 
+
               <button type="submit">
                 Login
               </button>
 
             </form>
 
+
+            {/* MESSAGE */}
             {message && (
               <p className="message">
                 {message}
               </p>
             )}
+
           </>
         )}
 
@@ -1589,11 +2117,123 @@ if (!loggedIn) {
     </div>
   );
 }
+  // ============================================================
+  // ADMIN DASHBOARD
+  // ============================================================
+
+  if (loggedIn && userRole === "admin") {
+    const managers = users.filter(
+      (user) => user.role === "manager"
+    );
+
+    return (
+      <div className="dashboard">
+        <header className="dashboard-header">
+          <div>
+            <h1>AI Project Management</h1>
+            <p>Admin Workspace</p>
+          </div>
+
+          <button
+            className="logout-button"
+            onClick={handleLogout}
+          >
+            Logout
+          </button>
+        </header>
+
+        <main className="dashboard-content">
+          <h2>🛡️ Admin Dashboard</h2>
+
+          <p className="subtitle">
+            Manage manager accounts and organization access
+          </p>
+
+          <section className="projects-section">
+            <h3>➕ Create Manager Account</h3>
+
+            <form onSubmit={createManagerAccount}>
+              <input
+                type="text"
+                placeholder="Manager name"
+                value={adminManagerName}
+                onChange={(event) =>
+                  setAdminManagerName(event.target.value)
+                }
+                required
+              />
+
+              <input
+                type="email"
+                placeholder="Manager email"
+                value={adminManagerEmail}
+                onChange={(event) =>
+                  setAdminManagerEmail(event.target.value)
+                }
+                required
+              />
+
+              <input
+                type="password"
+                placeholder="Temporary manager password"
+                value={adminManagerPassword}
+                onChange={(event) =>
+                  setAdminManagerPassword(event.target.value)
+                }
+                required
+              />
+
+              <button
+                type="submit"
+                disabled={creatingManager}
+              >
+                {creatingManager
+                  ? "Creating..."
+                  : "Create Manager"}
+              </button>
+            </form>
+          </section>
+
+          <section className="projects-section">
+            <h3>👨‍💼 Managers</h3>
+
+            {managers.length === 0 ? (
+              <p>No manager accounts found.</p>
+            ) : (
+              <div className="project-grid">
+                {managers.map((manager) => (
+                  <div
+                    className="project-card"
+                    key={manager.id}
+                  >
+                    <h3>{manager.name}</h3>
+                    <p>
+                      <strong>Email:</strong> {manager.email}
+                    </p>
+                    <p>
+                      <strong>Role:</strong> {manager.role}
+                    </p>
+                    <p>
+                      <strong>User ID:</strong> #{manager.id}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {message && (
+            <p className="message">{message}</p>
+          )}
+        </main>
+      </div>
+    );
+  }
 
   // ============================================================
   // PROJECT DETAILS
   // ============================================================
-  if (loggedIn && userRole === "member") {
+  if (loggedIn && userRole === "employee") {
   return (
     <div className="dashboard">
       <header className="dashboard-header">
@@ -1693,11 +2333,144 @@ if (!loggedIn) {
                     Add Comment
                   </button>
                 </div>
+
+                <div className="employee-document-box" style={{ marginTop: "15px" }}>
+                  <h4>📄 Task Documentation (PDF)</h4>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={(event) =>
+                      setDocumentFiles((previous) => ({ ...previous, [task.id]: event.target.files?.[0] || null }))
+                    }
+                  />
+                  <button onClick={() => uploadTaskDocument(task.id)} style={{ marginTop: "8px" }}>
+                    Upload PDF
+                  </button>
+                  {(documents[task.id] || []).map((doc) => (
+                    <div key={doc.id} style={{ marginTop: "8px" }}>
+                      <span>{doc.original_filename} — {doc.status}</span>{" "}
+                      <button onClick={() => downloadDocument(doc.id)}>View / Download</button>
+                    </div>
+                  ))}
+                </div>
                 </div>
               ))}
             </div>
           )}
         </section>
+        <section className="tasks-section">
+  <h2>💬 Project Messages</h2>
+
+
+  {Object.keys(employeeMessages).length === 0 ? (
+    <p>No project messages yet.</p>
+  ) : (
+    Object.entries(employeeMessages).map(
+      ([projectId, projectMessages]) => (
+        <div
+          key={projectId}
+          className="task-card"
+          style={{ marginBottom: "20px" }}
+        >
+          <h3>Project #{projectId}</h3>
+
+          {projectMessages.length === 0 ? (
+            <p>No messages yet.</p>
+          ) : (
+            projectMessages.map((msg) => (
+              <div
+                key={msg.id}
+                style={{
+                  padding: "10px",
+                  marginBottom: "10px",
+                  borderRadius: "8px",
+                  background: "rgba(255,255,255,0.05)",
+                }}
+              >
+                <p>
+                  <strong>Message:</strong> {msg.content}
+                </p>
+
+                <small>
+                  Sent:{" "}
+                  {msg.created_at
+                    ? new Date(
+                        msg.created_at
+                      ).toLocaleString()
+                    : "Recently"}
+                </small>
+              </div>
+            ))
+          )}
+        </div>
+      )
+    )
+  )}
+</section>
+{/* ---------------- EMPLOYEE MEETINGS ---------------- */}
+<section className="tasks-section">
+  <h2>📅 Project Meetings</h2>
+
+  {Object.keys(employeeMeetings).length === 0 ? (
+    <p>No project meetings yet.</p>
+  ) : (
+    Object.entries(employeeMeetings).map(
+      ([projectId, projectMeetings]) => (
+        <div
+          key={projectId}
+          className="task-card"
+          style={{ marginBottom: "20px" }}
+        >
+          <h3>Project #{projectId}</h3>
+
+          {projectMeetings.length === 0 ? (
+            <p>No meetings scheduled.</p>
+          ) : (
+            projectMeetings.map((meeting) => (
+              <div
+                key={meeting.id}
+                style={{
+                  padding: "15px",
+                  marginBottom: "10px",
+                  borderRadius: "8px",
+                  background: "rgba(255,255,255,0.05)",
+                }}
+              >
+                <h4>📅 {meeting.title}</h4>
+
+                <p>
+                  <strong>Date & Time:</strong>{" "}
+                  {meeting.scheduled_at
+                    ? new Date(
+                        meeting.scheduled_at
+                      ).toLocaleString()
+                    : "Not scheduled"}
+                </p>
+
+                <p>
+                  <strong>Status:</strong>{" "}
+                  {meeting.status || "SCHEDULED"}
+                </p>
+
+                {meeting.meeting_url && (
+                  <p>
+                    <a
+                      href={meeting.meeting_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      🔗 Join Meeting
+                    </a>
+                  </p>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )
+    )
+  )}
+</section>
 
         {message && (
           <p className="message">
@@ -2251,8 +3024,7 @@ if (!loggedIn) {
                                     deleteComment(
                                       task.id,
                                       comment.id
-                                    )
-                                  }
+                                    )}
                                 >
                                   Delete
                                 </button>
@@ -2735,6 +3507,135 @@ if (!loggedIn) {
                 </div>
               )}
 
+            </div>
+
+
+            {/* ==================================================
+                TEAM INVITATIONS
+            ================================================== */}
+            <div className="projects-section" style={{ marginTop: "25px" }}>
+              <h2>👥 Invite Employee</h2>
+              <form onSubmit={inviteEmployee} className="requirement-form">
+                <input
+                  type="email"
+                  placeholder="Employee email"
+                  value={inviteEmail}
+                  onChange={(event) => setInviteEmail(event.target.value)}
+                  required
+                />
+                <button type="submit" disabled={creatingInvitation}>
+                  {creatingInvitation ? "Creating..." : "Create Invitation"}
+                </button>
+              </form>
+              <p style={{ marginTop: "8px" }}>The invitation expires after 24 hours.</p>
+              {(invitations || []).filter((item) => item.project_id === selectedProject.id).map((item) => (
+                <div className="info-box" key={item.id} style={{ marginTop: "10px" }}>
+                  <strong>{item.email}</strong>
+                  <span>Status: {item.status}</span>
+                  {item.status === "PENDING" && <small>Token: {item.token}</small>}
+                </div>
+              ))}
+            </div>
+
+            {/* ==================================================
+                DOCUMENT REVIEW
+            ================================================== */}
+            <div className="projects-section" style={{ marginTop: "25px" }}>
+              <h2>📄 Task Documentation Review</h2>
+              {tasks.map((task) => (
+                <div key={task.id} style={{ marginBottom: "15px" }}>
+                  <h4>{task.title}</h4>
+                  {(documents[task.id] || []).length === 0 ? (
+                    <p>No documents submitted.</p>
+                  ) : (
+                    (documents[task.id] || []).map((doc) => (
+                      <div className="info-box" key={doc.id} style={{ marginBottom: "8px" }}>
+                        <strong>{doc.original_filename}</strong>
+                        <span>Status: {doc.status}</span>
+                        <div style={{ marginTop: "8px" }}>
+                          <button onClick={() => downloadDocument(doc.id)}>Download</button>{" "}
+                          <button onClick={() => reviewDocument(doc.id, "APPROVED")}>Approve</button>{" "}
+                          <button onClick={() => reviewDocument(doc.id, "REJECTED")}>Reject</button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* ==================================================
+                TEAM COMMUNICATION
+            ================================================== */}
+            <div className="projects-section" style={{ marginTop: "25px" }}>
+              <h2>💬 Team Communication</h2>
+              <form onSubmit={sendProjectMessage} className="requirement-form">
+                <textarea
+                  placeholder="Send a message to the project team..."
+                  value={messageDraft}
+                  onChange={(event) => setMessageDraft(event.target.value)}
+                  rows="3"
+                  required
+                />
+                <button type="submit">Send Message</button>
+              </form>
+              <div style={{ marginTop: "12px" }}>
+                {messages.map((item) => (
+                  <div className="comment-card" key={item.id}>
+                    <p>{item.content}</p>
+                    <small>User #{item.sender_id} · {item.created_at || ""}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* ==================================================
+                MEETINGS / CALLS
+            ================================================== */}
+            <div className="projects-section" style={{ marginTop: "25px" }}>
+              <h2>📞 Meetings / Calls</h2>
+              <form onSubmit={createMeeting} className="requirement-form">
+                <input
+                  placeholder="Meeting title"
+                  value={meetingTitle}
+                  onChange={(event) => setMeetingTitle(event.target.value)}
+                  required
+                />
+                <input
+                  type="url"
+                  placeholder="Meeting link (Google Meet / Teams / Zoom)"
+                  value={meetingUrl}
+                  onChange={(event) => setMeetingUrl(event.target.value)}
+                />
+                <input
+                  type="datetime-local"
+                  value={meetingDate}
+                  onChange={(event) => setMeetingDate(event.target.value)}
+                  required
+                />
+                <button type="submit">Schedule Meeting</button>
+              </form>
+              {meetings.map((meeting) => (
+                <div className="info-box" key={meeting.id} style={{ marginTop: "10px" }}>
+                  <strong>{meeting.title}</strong>
+                  <span>{new Date(meeting.scheduled_at).toLocaleString()}</span>
+                  <span>Status: {meeting.status}</span>
+                  {meeting.meeting_url && (
+                    <a href={meeting.meeting_url} target="_blank" rel="noreferrer">Join Call</a>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* ==================================================
+                AI PROJECT RISK ANALYSIS
+            ================================================== */}
+            <div className="projects-section" style={{ marginTop: "25px" }}>
+              <h2>🤖 AI Risk Analysis</h2>
+              <button onClick={runAiRiskAnalysis} disabled={loadingAiRisk}>
+                {loadingAiRisk ? "Analyzing..." : "Run AI Risk Analysis"}
+              </button>
+              {aiRiskAnalysis && <pre className="ai-analysis" style={{ whiteSpace: "pre-wrap", marginTop: "12px" }}>{aiRiskAnalysis}</pre>}
             </div>
 
             {message && (
