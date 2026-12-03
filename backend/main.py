@@ -1256,6 +1256,7 @@ def create_comment(
 
     return new_comment
 
+
 @app.get(
     "/projects/{project_id}/tasks/{task_id}/comments",
     response_model=list[CommentResponse]
@@ -1265,6 +1266,39 @@ def get_comments(
     task_id: int,
     db: Session = Depends(get_db)
 ):
+    task = db.query(Task).filter(
+        Task.id == task_id,
+        Task.project_id == project_id
+    ).first()
+
+    if task is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Task not found"
+        )
+
+    comments = db.query(Comment).filter(
+        Comment.task_id == task_id
+    ).order_by(Comment.created_at.asc(), Comment.id.asc()).all()
+
+    result = []
+
+    for comment in comments:
+        user = db.query(User).filter(
+            User.id == comment.user_id
+        ).first()
+
+        result.append({
+            "id": comment.id,
+            "task_id": comment.task_id,
+            "user_id": comment.user_id,
+            "user_name": user.name if user else "Unknown User",
+            "content": comment.content,
+            "created_at": comment.created_at
+        })
+
+    return result
+
 
     task = db.query(Task).filter(
         Task.id == task_id,
@@ -1651,6 +1685,7 @@ def create_message(
     return new_message
 
 
+
 @app.get("/projects/{project_id}/messages", response_model=list[MessageResponse])
 def get_messages(
     project_id: int,
@@ -1658,7 +1693,31 @@ def get_messages(
     current_user: dict = Depends(get_current_user)
 ):
     _can_access_project(db, project_id, current_user)
-    return db.query(Message).filter(Message.project_id == project_id).order_by(Message.created_at.asc(), Message.id.asc()).all()
+
+    messages = (
+        db.query(Message)
+        .filter(Message.project_id == project_id)
+        .order_by(Message.created_at.asc(), Message.id.asc())
+        .all()
+    )
+
+    result = []
+
+    for msg in messages:
+        sender = db.query(User).filter(
+            User.id == msg.sender_id
+        ).first()
+
+        result.append({
+            "id": msg.id,
+            "project_id": msg.project_id,
+            "sender_id": msg.sender_id,
+            "sender_name": sender.name if sender else "Unknown User",
+            "content": msg.content,
+            "created_at": msg.created_at
+        })
+
+    return result
 
 
 # ============================================================

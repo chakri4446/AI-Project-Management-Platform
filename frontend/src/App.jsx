@@ -16,6 +16,7 @@ function App() {
   const [loadingMyTasks, setLoadingMyTasks] = useState(false);
   const [commentText, setCommentText] = useState({});
   const [employeeMessages, setEmployeeMessages] = useState({});
+  const [employeeMessageDrafts, setEmployeeMessageDrafts] = useState({});
   const [employeeMeetings, setEmployeeMeetings] = useState({});
 
   // ---------------- PROJECTS ----------------
@@ -1429,6 +1430,58 @@ async function fetchEmployeeMessages(projectId) {
     console.error("Could not load employee messages", error);
   }
 }
+async function sendEmployeeProjectMessage(event, projectId) {
+  event.preventDefault();
+
+  const draft = employeeMessageDrafts[projectId] || "";
+
+  if (!draft.trim()) {
+    return;
+  }
+
+  const token = localStorage.getItem("access_token");
+
+  try {
+    const response = await fetch(
+      `${API_URL}/projects/${projectId}/messages`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          content: draft.trim(),
+        }),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      setMessage(data.detail || "Could not send message");
+      return;
+    }
+
+    setEmployeeMessages((previous) => ({
+      ...previous,
+      [projectId]: [
+        ...(previous[projectId] || []),
+        data,
+      ],
+    }));
+
+    setEmployeeMessageDrafts((previous) => ({
+      ...previous,
+      [projectId]: "",
+    }));
+
+    setMessage("Message sent successfully.");
+  } catch (error) {
+    console.error(error);
+    setMessage("Cannot connect to backend");
+  }
+}
 async function fetchEmployeeMeetings(projectId) {
   const token = localStorage.getItem("access_token");
 
@@ -2362,11 +2415,22 @@ if (!loggedIn) {
   <h2>💬 Project Messages</h2>
 
 
-  {Object.keys(employeeMessages).length === 0 ? (
-    <p>No project messages yet.</p>
+  {[...new Set(
+    myTasks
+      .map((task) => task.project_id)
+      .filter(Boolean)
+  )].length === 0 ? (
+    <p>You are not assigned to any project yet.</p>
   ) : (
-    Object.entries(employeeMessages).map(
-      ([projectId, projectMessages]) => (
+    [...new Set(
+      myTasks
+        .map((task) => task.project_id)
+        .filter(Boolean)
+    )].map((projectId) => {
+      const projectMessages =
+        employeeMessages[projectId] || [];
+
+      return (
         <div
           key={projectId}
           className="task-card"
@@ -2380,31 +2444,50 @@ if (!loggedIn) {
             projectMessages.map((msg) => (
               <div
                 key={msg.id}
-                style={{
-                  padding: "10px",
-                  marginBottom: "10px",
-                  borderRadius: "8px",
-                  background: "rgba(255,255,255,0.05)",
-                }}
+                className="comment-card"
+                style={{ marginBottom: "10px" }}
               >
-                <p>
-                  <strong>Message:</strong> {msg.content}
-                </p>
+                <p>{msg.content}</p>
 
                 <small>
-                  Sent:{" "}
+                  <strong>{msg.sender_name || "Unknown User"}</strong>
+                  {" · "}
                   {msg.created_at
-                    ? new Date(
-                        msg.created_at
-                      ).toLocaleString()
+                    ? new Date(msg.created_at).toLocaleString()
                     : "Recently"}
                 </small>
               </div>
             ))
           )}
+
+          {/* EMPLOYEE SEND MESSAGE */}
+          <form
+            onSubmit={(event) =>
+              sendEmployeeProjectMessage(event, projectId)
+            }
+            className="requirement-form"
+            style={{ marginTop: "15px" }}
+          >
+            <textarea
+              placeholder="Send a message to your project team..."
+              value={employeeMessageDrafts[projectId] || ""}
+              onChange={(event) =>
+                setEmployeeMessageDrafts((previous) => ({
+                  ...previous,
+                  [projectId]: event.target.value,
+                }))
+              }
+              rows="3"
+              required
+            />
+
+            <button type="submit">
+              Send Message
+            </button>
+          </form>
         </div>
-      )
-    )
+      );
+    })
   )}
 </section>
 {/* ---------------- EMPLOYEE MEETINGS ---------------- */}
@@ -3015,8 +3098,11 @@ if (!loggedIn) {
                                 </p>
 
                                 <small>
-                                  User #
-                                  {comment.user_id}
+                                  <strong>{comment.user_name || "Unknown User"}</strong>
+                                  {" · "}
+                                  {comment.created_at
+                                    ? new Date(comment.created_at).toLocaleString()
+                                    : "Recently"}
                                 </small>
 
                                 <button
@@ -3583,7 +3669,15 @@ if (!loggedIn) {
                 {messages.map((item) => (
                   <div className="comment-card" key={item.id}>
                     <p>{item.content}</p>
-                    <small>User #{item.sender_id} · {item.created_at || ""}</small>
+                    
+                    <small>
+                      <strong>{item.sender_name || "Unknown User"}</strong>
+                      {" · "}
+                      {item.created_at
+                        ? new Date(item.created_at).toLocaleString()
+                        : "Recently"}
+                    </small>
+
                   </div>
                 ))}
               </div>

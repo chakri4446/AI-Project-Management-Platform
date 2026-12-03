@@ -159,15 +159,18 @@ class CommentCreate(BaseModel):
     content: str
 
 
+
 class CommentResponse(BaseModel):
     id: int
     task_id: int
     user_id: int
+    user_name: str | None = None
     content: str
     created_at: datetime | None
 
     class Config:
         from_attributes = True
+
 # ---------------- RISKS ----------------
 
 class RiskCreate(BaseModel):
@@ -246,14 +249,18 @@ class DocumentReview(BaseModel):
 class MessageCreate(BaseModel):
     content: str
 
+
 class MessageResponse(BaseModel):
     id: int
     project_id: int
     sender_id: int
+    sender_name: str | None = None
     content: str
     created_at: datetime | None
+
     class Config:
         from_attributes = True
+
 
 # ---------------- MEETINGS ----------------
 class MeetingCreate(BaseModel):
