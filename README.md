@@ -1,173 +1,257 @@
-# AI-Powered Intelligent Project Management Platform
+AI-Powered Intelligent Project Management Platform (ProjectHub)
 
-A full-stack web-based project management platform designed to help managers plan and monitor projects while enabling employees to manage their assigned tasks. The platform also provides AI-assisted requirement analysis for generating suggested tasks, priorities, and potential risks.
+A full-stack, AI-powered project management platform designed to simplify project planning, task management, team collaboration, and project monitoring. ProjectHub uses Google Gemini AI to assist managers in analyzing project requirements, generating suggested tasks, recommending priorities, and identifying potential risks.
 
----
+📌 Project Overview
 
-## 📌 Project Overview
+ProjectHub is a web-based project management application developed using React, Python, FastAPI, and MySQL.
 
-The AI-Powered Intelligent Project Management Platform is a full-stack application built using React, FastAPI, Python, and MySQL.
+The platform provides centralized project management with role-based access for administrators, managers, and employees.
 
-The system provides two different roles:
+Managers can create projects, manage requirements, generate AI-assisted task suggestions, assign tasks, organize sprints, manage team members, monitor project progress, review employee documents, and communicate with their teams.
 
-- **Manager**
-- **Employee**
+Employees can access their assigned projects and tasks, update task progress, add comments, upload documents, and communicate with project members.
 
-Managers can create and manage projects, requirements, tasks, sprints, project members, and risks. Employees can view their assigned tasks, update task status, and add comments to their assigned tasks.
+The application uses JWT-based authentication, bcrypt password hashing, and role-based authorization to protect user accounts and restrict access to authorized operations.
 
-The application uses JWT-based authentication and role-based authorization to control access to different operations.
+Google Gemini API is integrated through the Google Gen AI SDK to provide AI-assisted requirement analysis and project-planning recommendations.
 
-An AI service is also included to analyze project requirements and generate useful project-planning information such as requirement type, priority, suggested tasks, and risks.
+✨ Key Features
 
-The current AI implementation uses a mock AI service so that the application can operate without requiring paid AI API usage. The AI functionality is separated into its own service so that a real AI provider can be integrated later.
+👨‍💼 Manager Features
 
----
+Manager login and authentication
 
-# ✨ Key Features
+Create, view, update, and delete projects
 
-## 👨‍💼 Manager Features
+Add and analyze project requirements using Gemini AI
 
-- Manager login and authentication
-- Create projects
-- View projects
-- Update projects
-- Delete projects
-- Add project requirements
-- Analyze requirements using AI
-- Create tasks
-- Update tasks
-- Delete tasks
-- Assign tasks to employees
-- Create and manage sprints
-- Add project members
-- Remove project members
-- Create project risks
-- Delete project risks
-- View task comments
-- Monitor project progress
-- View dashboard statistics
+Generate AI-assisted task suggestions
 
-## 👨‍💻 Employee Features
+View suggested priorities and potential project risks
 
-- Employee login and authentication
-- View assigned tasks
-- Update assigned task status
-- Update assigned task information
-- Add comments to assigned tasks
-- Cannot perform manager-only operations
-- Cannot comment on tasks that are not assigned to them
+Create, update, and delete tasks
 
----
+Assign tasks to employees
 
-# 🏗️ System Architecture
+Create and manage project sprints
 
-The application follows a three-layer full-stack architecture.
+Invite employees to projects
 
-```text
-                    USER
-                     |
-                     v
-          +----------------------+
-          |   React Frontend     |
-          |   JavaScript / CSS   |
-          +----------+-----------+
-                     |
-                 HTTP / JSON
-                     |
-                     v
-          +----------------------+
-          |   FastAPI Backend    |
-          |       Python         |
-          +----------+-----------+
-                     |
-          +----------+-----------+
-          |          |            |
-          v          v            v
-     Security     Business      AI Service
-     / JWT         Logic            |
-                                  Mock AI
-                     |
-                     v
-          +----------------------+
-          |   SQLAlchemy ORM     |
-          +----------+-----------+
-                     |
-                     v
-          +----------------------+
-          |    MySQL Database    |
-          +----------------------+
+Manage project members
+
+Create and manage project risks
+
+Monitor task and project progress
+
+View dashboard statistics
+
+View task comments with actual sender names
+
+Communicate with project team members
+
+View and review employee-uploaded PDF documents
+
+Approve or reject submitted documents
+
+Schedule project meetings and share meeting links
+
+👨‍💻 Employee Features
+
+Employee login and authentication
+
+View assigned tasks
+
+View project information
+
+Update assigned task status
+
+Update permitted task information
+
+Add comments to assigned tasks
+
+View comments with actual employee names
+
+Upload PDF documents for review
+
+View document review status
+
+Communicate with project team members
+
+Access project meetings and shared meeting links
+
+Restricted access to manager-only operations
+
+🛡️ Administrator Features
+
+Administrator authentication
+
+Access to designated administrative operations
+
+Role-based access restrictions
+
+🤖 AI-Powered Requirement Analysis
+
+ProjectHub integrates Google Gemini AI to assist managers with project planning.
+
+The AI analysis can provide:
+
+Requirement classification
+
+Priority suggestions
+
+Suggested development tasks
+
+Potential project risks
+
+Project-planning recommendations
+
+Managers can review the AI-generated suggestions before using them in project planning.
+
+🏗️ System Architecture
+
+The application follows a layered full-stack architecture.
+
+                    USERS
+                      |
+                      v
+             +-------------------+
+             |   React Frontend  |
+             | JavaScript / CSS  |
+             +---------+---------+
+                       |
+                   HTTP / JSON
+                       |
+                       v
+             +-------------------+
+             |  FastAPI Backend  |
+             |      Python       |
+             +---------+---------+
+                       |
+             +---------+----------+
+             |         |          |
+             v         v          v
+          Security  Business    Gemini AI
+           / JWT     Logic        API
+             |         |          |
+             +---------+----------+
+                       |
+                       v
+             +-------------------+
+             |   SQLAlchemy ORM  |
+             +---------+---------+
+                       |
+                       v
+             +-------------------+
+             | MySQL / TiDB Cloud|
+             +-------------------+
+
 Request Flow
 
 For example, when a manager creates a project:
 
-Manager clicks Create Project
-            |
-            v
-       React Frontend
-            |
-            | HTTP POST
-            | JSON data
-            v
-       FastAPI Backend
-            |
-            v
-       JWT Verification
-            |
-            v
-     Manager Authorization
-            |
-            v
-      Pydantic Validation
-            |
-            v
-       SQLAlchemy ORM
-            |
-            v
-       MySQL Database
-            |
-            v
-       JSON Response
-            |
-            v
-       React Frontend
-            |
-            v
-       Updated Dashboard
+Manager
+   |
+   v
+React Frontend
+   |
+   | HTTP POST Request
+   v
+FastAPI Backend
+   |
+   v
+JWT Authentication
+   |
+   v
+Role Authorization
+   |
+   v
+Pydantic Validation
+   |
+   v
+SQLAlchemy ORM
+   |
+   v
+MySQL Database
+   |
+   v
+JSON Response
+   |
+   v
+React Dashboard
+
 🛠️ Technologies Used
+
 Frontend
+
 React
+
 JavaScript
+
 HTML
+
 CSS
+
 Vite
+
 Backend
+
 Python
+
 FastAPI
+
 Uvicorn
+
 Pydantic
+
 Database
+
 MySQL
+
+TiDB Cloud
+
 SQLAlchemy
+
 PyMySQL
+
+Artificial Intelligence
+
+Google Gemini API
+
+Google Gen AI SDK
+
 Authentication and Security
-JWT
-bcrypt
+
+JWT Authentication
+
+bcrypt Password Hashing
+
 Passlib
+
 Role-Based Access Control
-AI
-Python AI service
-Mock AI implementation
-Designed for future real AI provider integration
+
 Development Tools
+
 Visual Studio Code
+
 Git
+
 GitHub
+
 FastAPI Swagger UI
-📁 Project Structure
+
+Deployment
+
+Render
+
+TiDB Cloud
+
+📂 Project Structure
+
 AI-Project-Management-Platform/
 │
-├── .gitignore
 ├── README.md
+├── .gitignore
 │
 ├── backend/
 │   ├── main.py
@@ -175,10 +259,7 @@ AI-Project-Management-Platform/
 │   ├── models.py
 │   ├── schemas.py
 │   ├── security.py
-│   ├── ai_service.py
-│   ├── requirements.txt
-│   ├── .env
-│   └── .venv/
+│   └── requirements.txt
 │
 ├── frontend/
 │   ├── src/
@@ -193,99 +274,126 @@ AI-Project-Management-Platform/
 │
 └── database/
     └── schema.sql
-Important
 
-The following files and directories are intentionally excluded from GitHub:
+Note: This shows the main application files. Additional frontend components and backend files may exist in the repository.
+
+Important Security Files
+
+The following files and directories should not be committed to GitHub:
 
 backend/.env
+
 backend/.venv/
+
 backend/__pycache__/
+
+frontend/.env
+
 frontend/node_modules/
 
-The .env file contains sensitive configuration such as database credentials and the JWT secret.
+Environment files may contain database credentials, Gemini API keys, and JWT secrets. Keep these values private.
 
 📂 Backend File Responsibilities
+
 main.py
 
 The main FastAPI application.
 
 It contains API endpoints for:
 
-User registration
-Login
-Projects
-Requirements
-Tasks
-Sprints
-Project members
-Comments
-Risks
-Employee tasks
-Dashboard-related data
-Authentication and authorization
+Authentication and user operations
 
-It acts as the main controller between the frontend and the backend logic.
+Projects
+
+Requirements
+
+AI requirement analysis
+
+Tasks and task assignment
+
+Sprints
+
+Project members
+
+Employee invitations
+
+Comments
+
+Risks
+
+Document uploads and reviews
+
+Team messaging
+
+Meeting management
+
+Dashboard-related operations
+
+It acts as the main controller between the frontend, database, and application services.
 
 database.py
 
-Responsible for configuring the connection between the Python backend and MySQL using SQLAlchemy.
+Responsible for configuring database connectivity using SQLAlchemy.
 
-The main components are:
+Main responsibilities:
 
-SQLAlchemy engine
-Database session
-Declarative base
+SQLAlchemy engine configuration
 
-The general connection is:
+Database session management
 
-FastAPI
-   |
-SQLAlchemy
-   |
-PyMySQL
-   |
-MySQL
+Declarative base configuration
+
+Database connection settings
+
+The application supports local MySQL development and TiDB Cloud production database connectivity.
+
 models.py
 
 Contains SQLAlchemy ORM models representing database tables.
 
-The main models are:
+The main models include:
 
 User
+
 Project
+
 Requirement
+
 Task
+
 Sprint
+
 ProjectMember
+
 Comment
+
 Risk
 
-The models allow Python code to interact with database tables using SQLAlchemy ORM.
+Invitation
+
+Document
+
+Message
+
+Meeting
 
 schemas.py
 
-Contains Pydantic models used for:
+Contains Pydantic schemas used for:
 
 Request validation
+
 Response validation
+
 API data structures
 
-Examples include:
+User and project information
 
-UserCreate
-UserResponse
-ProjectCreate
-ProjectResponse
-TaskCreate
-TaskResponse
-SprintCreate
-SprintResponse
-CommentCreate
-CommentResponse
-RiskCreate
-RiskResponse
+Task and sprint operations
 
-Schemas are kept separate from database models to control what data enters and leaves the API.
+Comments and messaging
+
+Document and meeting operations
 
 security.py
 
@@ -294,182 +402,126 @@ Responsible for application security.
 It handles:
 
 Password hashing
+
 Password verification
+
 JWT creation
+
 JWT verification
-Authentication
+
+User authentication
+
 Current-user identification
-Manager authorization
 
-The application uses bcrypt for password hashing and JWT for authentication.
+Role-based authorization
 
-ai_service.py
+AI Requirement Analysis
 
-Contains the requirement-analysis service.
+The application integrates Google Gemini through the Google Gen AI SDK.
 
-The current implementation uses a mock AI system.
-
-Example input:
-
-The system should allow users to register using
-their name, email and password.
-
-The AI service generates information such as:
-
-Requirement Type
-Priority
-Suggested Tasks
-Potential Risks
-
-The service is kept separate from the main application logic so that a real AI provider can be integrated later.
+The backend communicates with Gemini to analyze submitted project requirements and generate project-planning suggestions.
 
 🗄️ Database Design
 
-The MySQL database is:
+The application uses the database:
 
 ai_project_management
 
-The database contains eight tables:
+The main database tables are:
 
 users
+
 projects
+
 requirements
-sprints
-project_members
+
 tasks
+
+sprints
+
+project_members
+
 comments
+
 risks
-Users
 
-Stores application users.
+invitations
 
-Important fields:
+documents
 
-id
-name
-email
-password_hash
-role
-created_at
+messages
 
-Users can have roles such as:
+meetings
 
-manager
-member
-Projects
+Table Responsibilities
 
-Stores project information.
+Table
 
-Important fields:
+Purpose
 
-id
-name
-description
-status
-start_date
-end_date
-created_by
-created_at
-Requirements
+users
 
-Stores project requirements.
+Stores user accounts and roles
 
-Important fields:
+projects
 
-id
-project_id
-requirement_text
-analysis_result
-created_at
+Stores project information
 
-A requirement belongs to a project.
+requirements
 
-Sprints
+Stores project requirements and AI analysis
 
-Stores sprint information.
+tasks
 
-Important fields:
+Stores development tasks and assignments
 
-id
-project_id
-name
-goal
-start_date
-end_date
-status
-created_at
-Project Members
+sprints
 
-Connects users with projects.
+Stores sprint information
 
-Important fields:
+project_members
 
-project_id
-user_id
-role
-joined_at
+Connects users with projects
 
-This table represents the relationship between projects and users.
+comments
 
-Tasks
+Stores task-related comments
 
-Stores development tasks.
+risks
 
-Important fields:
+Stores project risks and recommendations
 
-id
-project_id
-requirement_id
-sprint_id
-assigned_to
-title
-description
-priority
-status
-due_date
-created_at
+invitations
 
-Tasks can be associated with:
+Stores employee project invitations
 
-Projects
-Requirements
-Sprints
-Employees
-Comments
+documents
 
-Stores comments related to tasks.
+Stores uploaded documents and review information
 
-Important fields:
+messages
 
-id
-task_id
-user_id
-content
-created_at
-Risks
+Stores project team messages
 
-Stores project risks.
+meetings
 
-Important fields:
+Stores meeting schedules and meeting links
 
-id
-project_id
-task_id
-risk_level
-description
-recommendation
-created_at
-🔗 Database Relationships
-
-The major relationships are:
+Database Relationships
 
 User
  |
- +---- Project Creator
+ +---- Created Projects
  |
  +---- Assigned Tasks
  |
+ +---- Project Memberships
+ |
  +---- Comments
+ |
+ +---- Uploaded Documents
+ |
+ +---- Messages
 
 
 Project
@@ -483,6 +535,14 @@ Project
  +---- Project Members
  |
  +---- Risks
+ |
+ +---- Invitations
+ |
+ +---- Documents
+ |
+ +---- Messages
+ |
+ +---- Meetings
 
 
 Requirement
@@ -493,167 +553,195 @@ Requirement
 Task
  |
  +---- Comments
+ |
+ +---- Documents
 
-Foreign keys are used to maintain relationships between related records.
+These relationships connect users, projects, requirements, tasks, and collaboration activities.
 
-For example:
+🔐 Authentication and Authorization
 
-tasks.project_id
-        |
-        v
-projects.id
+JWT Authentication
 
-means that the task belongs to that project.
-
-Similarly:
-
-tasks.assigned_to
-        |
-        v
-users.id
-
-means that the task is assigned to that user.
-
-🔐 Authentication
-
-The application uses JWT-based authentication.
+The application uses JSON Web Tokens (JWT) for authentication.
 
 Login Flow
-User enters email and password
-            |
-            v
-        POST /login
-            |
-            v
-     Find user by email
-            |
-            v
-     Verify password
-            |
-            v
-      Verify requested role
-            |
-            v
-        Create JWT
-            |
-            v
-     Return access token
-            |
-            v
-     Frontend stores token
 
-Protected API requests use:
+User enters credentials
+          |
+          v
+     POST /login
+          |
+          v
+   Find user in database
+          |
+          v
+    Verify password
+          |
+          v
+    Verify user role
+          |
+          v
+     Generate JWT
+          |
+          v
+   Return access token
+          |
+          v
+  Frontend stores token
+
+Protected API requests include:
 
 Authorization: Bearer <JWT>
-🔒 Authorization
 
-The application uses role-based authorization.
+Role-Based Access Control
 
-Authentication answers:
-
-Who is the user?
-
-Authorization answers:
-
-What is the user allowed to do?
+The application restricts operations based on user roles.
 
 Manager
 
-Managers can perform project-management operations.
+Managers can manage projects, requirements, tasks, sprints, team members, risks, documents, meetings, and project communication.
 
-Create Project       ✅
-Update Project       ✅
-Delete Project       ✅
-Create Requirement   ✅
-Create Task          ✅
-Update Task          ✅
-Delete Task          ✅
-Manage Sprints       ✅
-Manage Members       ✅
-Manage Risks         ✅
 Employee
 
-Employees have restricted access.
+Employees can access assigned work, update permitted task information, add comments, upload documents, and communicate with project members.
 
-View Assigned Tasks       ✅
-Update Assigned Task      ✅
-Add Comment to Own Task  ✅
+Administrator
 
-Create Project            ❌
-Delete Project            ❌
-Create Task               ❌
-Manage Members            ❌
-Manage Risks              ❌
-🛡️ Security Validation
+Administrators have access to designated administrative operations.
 
-The backend does not rely only on the frontend for authorization.
+Security Validation
 
-Manager-only endpoints are protected using a manager authorization dependency.
+The backend performs authorization checks instead of relying only on frontend restrictions.
 
-For employee task operations, the backend verifies that the task belongs to the currently authenticated employee.
+Examples include:
 
-For comments, the backend obtains the user ID from the JWT rather than trusting the user_id supplied by the client.
+Employees cannot perform manager-only project operations.
 
-This prevents an employee from pretending to be another user.
+Employees cannot access or update tasks assigned to other employees.
 
-🤖 AI Requirement Analysis Flow
+Comments are associated with the authenticated user.
 
-The AI functionality follows this flow:
+Passwords are hashed before database storage.
+
+Protected endpoints require valid authentication.
+
+🤖 AI Requirement Analysis Workflow
+
+The AI-assisted requirement analysis follows this workflow:
 
 Manager enters requirement
-            |
-            v
-       FastAPI API
-            |
-            v
-      AI Service
-            |
-            v
-        Mock AI
-            |
-            v
+          |
+          v
+     FastAPI Backend
+          |
+          v
+     Gemini AI Service
+          |
+          v
    Requirement Analysis
-            |
-     +------+------+
-     |      |      |
-     v      v      v
-   Type  Priority Tasks
-                   |
-                   v
-                 Risks
-            |
-            v
-       Database
+          |
+    +-----+-----+------+
+    |     |     |      |
+    v     v     v      v
+  Type Priority Tasks Risks
+          |
+          v
+  Manager Reviews Results
+          |
+          v
+   Project Planning
 
-The current implementation does not require paid AI API credits.
+The AI helps managers understand requirements and prepare suggested development tasks, priorities, and potential risks.
+
+The manager remains responsible for reviewing and approving the suggestions.
+
+💬 Team Communication
+
+ProjectHub includes a project messaging feature.
+
+Managers and employees can:
+
+Send messages to project teams.
+
+View project messages.
+
+Identify message senders by their actual names.
+
+View message timestamps.
+
+Messages are stored in the database and retrieved through backend APIs.
+
+📄 Document Management
+
+The platform supports PDF document submission and review.
+
+Document Workflow
+
+Employee uploads PDF
+          |
+          v
+    Backend receives file
+          |
+          v
+   Document stored in DB
+          |
+          v
+   Manager views document
+          |
+          v
+   Manager reviews document
+          |
+     +----+----+
+     |         |
+     v         v
+  Approved  Rejected
+     |         |
+     +----+----+
+          |
+          v
+   Employee views status
+
+Document records include information such as the original filename, uploader, review status, reviewer, and review notes.
+
+📅 Meeting Management
+
+The application includes meeting management functionality.
+
+Managers can:
+
+Create project meetings.
+
+Set meeting titles.
+
+Schedule meeting dates and times.
+
+Add meeting URLs.
+
+Manage meeting status.
+
+Employees can access shared meeting information.
+
+The current feature supports meeting scheduling and meeting-link sharing rather than built-in video conferencing.
 
 📊 Manager Dashboard
 
-The manager dashboard provides project-level statistics.
+The manager dashboard provides an overview of project activities.
 
-The dashboard currently displays:
+It includes statistics such as:
 
 Total Projects
+
 Total Tasks
+
 Completed Tasks
+
 In-Progress Tasks
-Overall Progress
 
-The frontend retrieves project and task data from the backend and calculates the dashboard statistics.
+Overall Project Progress
 
-Example:
-
-Total Projects: 2
-Total Tasks: 2
-Completed Tasks: 0
-In Progress: 1
-Overall Progress: 0%
-
-The values change according to the actual project and task data.
+The dashboard retrieves information from the backend and displays project statistics.
 
 👨‍💻 Employee Workflow
-
-The employee workflow is:
 
 Employee Login
       |
@@ -661,156 +749,153 @@ Employee Login
 JWT Authentication
       |
       v
-GET /my-tasks
+Employee Dashboard
       |
       v
-Backend finds tasks assigned
-to the logged-in employee
+View Assigned Tasks
       |
       v
-React displays My Tasks
+Update Task Status
       |
       v
-Employee updates task
+Add Task Comments
       |
       v
-PUT /my-tasks/{task_id}
+Upload Documents
       |
       v
-Backend verifies ownership
+Team Communication
       |
       v
-MySQL updates task
-      |
-      v
-Updated task returned
-      |
-      v
-React updates interface
-🔄 Frontend and Backend Communication
+View Updated Progress
 
-The React frontend communicates with FastAPI using HTTP requests and JSON.
+The backend verifies the authenticated employee's permissions before allowing task-related operations.
 
-For example:
-
-React
- |
- | POST /projects
- | JSON
- v
-FastAPI
- |
- | SQLAlchemy
- v
-MySQL
- |
- | Result
- v
-FastAPI
- |
- | JSON
- v
-React
-
-The frontend uses API requests for operations such as:
-
-Login
-Create Project
-Get Projects
-Create Requirement
-Create Task
-Update Task
-Create Sprint
-Manage Members
-Create Risk
-Add Comment
-Get Employee Tasks
 🧪 Testing
 
-The application was tested locally using both the frontend and FastAPI Swagger UI.
+The application can be tested through the frontend and FastAPI Swagger UI.
 
-Swagger documentation is available during development at:
+Swagger documentation is available during local development at:
 
 http://127.0.0.1:8000/docs
 
-Testing included:
+Testing areas include:
 
-User registration
-Manager login
-Employee login
+User registration and login
+
+JWT authentication
+
 Role mismatch handling
+
 Manager authorization
+
 Employee task access
-Task creation
-Task updates
-Task assignment
-Comments
-Comment authorization
-Risk operations
-Sprint operations
-Project member operations
+
+Project creation and management
+
+Requirement management
+
+AI requirement analysis
+
+Task creation and assignment
+
+Task status updates
+
+Sprint management
+
+Project member management
+
+Employee invitations
+
+Comment creation and authorization
+
+Sender-name display
+
+Project risks
+
+Team messaging
+
+Document upload and review
+
+Meeting management
+
 Dashboard statistics
-🔐 Security Testing Results
 
-The application was tested to ensure employees cannot perform manager-only operations.
+Security Testing
 
-Examples:
+The backend includes authorization checks to prevent employees from accessing manager-only operations.
 
-Employee → Create Project
-Result → 403 Forbidden
+Examples of expected behavior:
 
-Employee → Update Project
-Result → 403 Forbidden
+Operation
 
-Employee → Delete Project
-Result → 403 Forbidden
+Expected result
 
-Employee → Create Requirement
-Result → 403 Forbidden
+Employee creates project
 
-Employee → Create Task
-Result → 403 Forbidden
+403 Forbidden
 
-Comment authorization was also tested.
+Employee updates project
 
-An employee was able to comment on an assigned task:
+403 Forbidden
 
-Result → Success
+Employee deletes project
 
-The same employee attempted to comment on a task that was not assigned to them:
+403 Forbidden
 
-Result → 403 Forbidden
+Employee creates requirement
 
-This confirms that the backend performs task ownership validation.
+403 Forbidden
+
+Employee creates task
+
+403 Forbidden
+
+Employee comments on assigned task
+
+Success
+
+Employee comments on unassigned task
+
+403 Forbidden
 
 ⚙️ Installation and Setup
+
 Prerequisites
 
-Install:
+Install the following:
 
 Python
+
 Node.js
+
 npm
+
 MySQL
+
 Git
+
 🐍 Backend Setup
 
 Open a terminal inside the backend directory.
 
 1. Create virtual environment
+
 python -m venv .venv
+
 2. Activate virtual environment
 
 Windows PowerShell:
 
 .\.venv\Scripts\Activate.ps1
-3. Install Python dependencies
+
+3. Install dependencies
+
 pip install -r requirements.txt
+
 4. Configure environment variables
 
-Create:
-
-backend/.env
+Create a .env file inside the backend directory.
 
 Example:
 
@@ -824,185 +909,198 @@ SECRET_KEY=your_secret_key
 ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 
-Do not commit the .env file to GitHub.
+GEMINI_API_KEY=your_gemini_api_key
+
+Use your own local database credentials and API key. Never upload this file to GitHub.
 
 5. Create the database
 
-The database structure is available in:
+Use the SQL script available in:
 
 database/schema.sql
 
-The SQL script can be used to recreate the database and tables.
+Make sure the database tables match the application's SQLAlchemy models.
 
 6. Start FastAPI
+
 uvicorn main:app --reload
 
 Backend server:
 
 http://127.0.0.1:8000
 
-Swagger API documentation:
+Swagger documentation:
 
 http://127.0.0.1:8000/docs
+
 ⚛️ Frontend Setup
 
 Open another terminal inside the frontend directory.
 
 1. Install dependencies
+
 npm install
-2. Start the React development server
+
+2. Start React development server
+
 npm run dev
 
 Vite will display a local URL, usually:
 
 http://localhost:5173
-🧪 Build Frontend
 
-To create a production build:
+3. Build frontend
 
 npm run build
 
-The production files are generated in the:
+The production build is generated in the dist/ directory.
 
-dist/
+☁️ Deployment Architecture
 
-directory.
+ProjectHub is configured for cloud deployment.
 
-📈 Example Application Flow
+Component
 
-A complete example of the application flow:
+Platform
 
-Manager Login
-     |
-     v
-JWT Generated
-     |
-     v
-Manager Dashboard
-     |
-     v
-Create Project
-     |
-     v
-Add Requirement
-     |
-     v
-AI Requirement Analysis
-     |
-     v
-Suggested Tasks
-     |
-     v
-Create Tasks
-     |
-     v
-Assign Tasks to Employees
-     |
-     v
-Create Sprint
-     |
-     v
-Employee Login
-     |
-     v
-Employee Views Assigned Tasks
-     |
-     v
-Employee Updates Task Status
-     |
-     v
-Employee Adds Comment
-     |
-     v
-Manager Sees Updated Progress
-🧠 Learning Outcomes
+Frontend
 
-This project provided practical experience with:
+Render
 
-Full-stack web development
-React development
-REST API development
-FastAPI
-Python
-MySQL
-SQLAlchemy ORM
-Pydantic
-CRUD operations
-HTTP methods
-JSON communication
-Authentication
-JWT
-Authorization
-Role-Based Access Control
-Password hashing
-Database relationships
-Foreign keys
-Frontend state management
-Frontend-backend integration
-AI service integration
-Git and GitHub
-🔮 Future Improvements
+Backend
 
-Possible future enhancements include:
+Render
 
-Integration with a real AI provider
-AI-generated task estimation
-AI-based sprint planning
-Automatic risk prediction
-Project deadline notifications
-Email notifications
-Real-time collaboration
-Advanced analytics
-Project charts and visualizations
-File attachments
-Improved dashboard
-Automated backend and frontend tests
-Cloud deployment
-Production database configuration
+Production Database
+
+TiDB Cloud
+
+Source Code
+
+GitHub
+
+AI Provider
+
+Google Gemini
+
+The deployed frontend communicates with the deployed FastAPI backend through HTTP requests.
+
+The backend connects to TiDB Cloud using environment variables configured in Render.
+
+Sensitive credentials are stored in deployment environment settings rather than committed to the source-code repository.
+
+🔮 Future Enhancements
+
+Possible future improvements include:
+
+Improve AI analysis accuracy using structured outputs, validation, and evaluation.
+
+Implement email notifications and automated task reminders.
+
+Enhance team messaging and collaboration.
+
+Develop advanced project reports and analytics.
+
+Strengthen application security and role-based access control.
+
+Integrate built-in video conferencing into the existing meeting management feature.
+
+Implement AI-powered task estimation and sprint planning.
+
+Introduce automated backend and frontend testing.
+
+Improve project visualization with advanced charts and Kanban boards.
+
 📌 Project Status
 
-The core application has been implemented and tested locally.
+The core ProjectHub application includes the following major components:
 
-Current major components include:
+React Frontend
 
-✅ React Frontend
-✅ FastAPI Backend
-✅ MySQL Database
-✅ SQLAlchemy ORM
-✅ JWT Authentication
-✅ Role-Based Authorization
-✅ Manager Dashboard
-✅ Employee Workspace
-✅ Project Management
-✅ Requirement Management
-✅ AI Requirement Analysis
-✅ Task Management
-✅ Task Assignment
-✅ Sprint Management
-✅ Project Members
-✅ Comments
-✅ Risk Management
-✅ Dashboard Statistics
-✅ Security Testing
+FastAPI Backend
 
-Next steps include:
+MySQL / TiDB Cloud Database
 
-1. Final project cleanup
-2. GitHub repository setup
-3. Backend deployment
-4. Frontend deployment
-5. Production configuration
+SQLAlchemy ORM
+
+JWT Authentication
+
+bcrypt Password Hashing
+
+Role-Based Authorization
+
+Administrator, Manager, and Employee Roles
+
+Project Management
+
+Requirement Management
+
+Gemini AI Integration
+
+AI-Assisted Task Suggestions
+
+Task Assignment and Tracking
+
+Sprint Management
+
+Project Member Management
+
+Employee Invitations
+
+Task Comments with Sender Names
+
+Project Team Messaging
+
+PDF Document Upload and Review
+
+Meeting Scheduling and Link Sharing
+
+Project Risks
+
+Manager Dashboard
+
+Cloud Deployment Configuration
+
+🧠 Learning Outcomes
+
+This project provides practical experience with:
+
+Full-stack web development
+
+React and JavaScript
+
+Python and FastAPI
+
+REST API development
+
+MySQL and SQLAlchemy ORM
+
+Database design and relationships
+
+Pydantic validation
+
+JWT authentication
+
+Password hashing
+
+Role-Based Access Control
+
+Frontend-backend integration
+
+Google Gemini API integration
+
+AI-assisted project planning
+
+File upload and document management
+
+Git and GitHub
+
+Cloud deployment
+
 👨‍💻 Author
 
 Chakri Pavuluri
 
+B.Tech – Computer Science and Engineering (AI & ML)
+
 AI/ML and Full-Stack Development Project
-
-
-### One correction before you save
-
-In the **Project Structure** section, `.env` and `.venv/` are shown to explain your local structure, but they are **ignored and will not be uploaded to GitHub**. That's intentional.
-
-Save this README.
-
-Then **don't run any Git command yet**. We'll next inspect the project one final time and make sure there are **no passwords, secrets, unnecessary files, or accidental test files** before the first commit.
